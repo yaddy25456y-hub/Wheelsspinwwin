@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Win Real Cash</title>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js"></script>
+    <style>
+        body { 
+            font-family: 'Arial', sans-serif; 
+            text-align: center; 
+            background: #0f0c29; 
+            background: linear-gradient(to bottom, #24243e, #302b63, #0f0c29);
+            color: white; 
+            margin: 0; padding: 20px;
+            height: 100vh;
+        }
+        .balance-box { 
+            font-size: 26px; margin: 10px auto; padding: 15px;
+            background: rgba(255, 255, 255, 0.1); border-radius: 12px;
+            width: fit-content; border: 2px solid #ffd700;
+            box-shadow: 0 0 20px rgba(255, 215, 0, 0.5);
+        }
+        
+        .wheel-container { 
+            position: relative; width: 300px; height: 300px; margin: 40px auto; 
+        }
+        
+        #wheel {
+            width: 100%; height: 100%; border-radius: 50%; 
+            border: 8px solid #fff; position: relative;
+            transition: transform 5s cubic-bezier(0.1, 0, 0.1, 1);
+            overflow: hidden;
+            background: conic-gradient(
+                #e74c3c 0deg 51.4deg, #f1c40f 51.4deg 102.8deg, 
+                #2ecc71 102.8deg 154.2deg, #3498db 154.2deg 205.6deg,
+                #9b59b6 205.6deg 257deg, #e67e22 257deg 308.4deg, #1abc9c 308.4deg 360deg
+            );
+        }
+
+        /* Center Circle */
+        .wheel-container::after {
+            content: 'WIN'; position: absolute; top: 50%; left: 50%;
+            transform: translate(-50%, -50%); width: 50px; height: 50px;
+            background: white; color: black; border-radius: 50%; z-index: 5;
+            display: flex; align-items: center; justify-content: center;
+            font-weight: bold; font-size: 12px; box-shadow: 0 0 10px black;
+        }
+
+        .number {
+            position: absolute; width: 50%; height: 2px;
+            top: 50%; left: 50%; transform-origin: left center;
+            text-align: right; padding-right: 35px;
+            font-weight: 900; font-size: 20px; color: white;
+            text-shadow: 2px 2px 2px black; z-index: 2;
+        }
+
+        .pointer {
+            position: absolute; top: -25px; left: 50%; transform: translateX(-50%);
+            width: 0; height: 0; 
+            border-left: 15px solid transparent; border-right: 15px solid transparent; 
+            border-top: 35px solid #ff0000; z-index: 10;
+        }
+
+        button { 
+            padding: 15px 40px; font-size: 20px; font-weight: bold;
+            margin-top: 20px; cursor: pointer; 
+            background: #ffd700; color: #000; 
+            border: none; border-radius: 50px; width: 85%;
+            transition: 0.2s;
+        }
+        button:active { transform: scale(0.95); }
+        
+        .modal { 
+            display: none; position: fixed; top: 50%; left: 50%; 
+            transform: translate(-50%, -50%); 
+            background: #fff; color: #333; padding: 25px; 
+            border-radius: 15px; z-index: 100; width: 80%;
+        }
+        .overlay {
+            display: none; position: fixed; top: 0; left: 0; 
+            width: 100%; height: 100%; background: rgba(0,0,0,0.9); z-index: 90;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="balance-box">Wallet: ₹<span id="balance">0</span></div>
+    
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <div id="wheel"></div>
+    </div>
+
+    <button id="spinBtn" onclick="spinWheel()">SPIN (3 CHANCES)</button>
+    <button id="withdrawBtn" onclick="openShare()" style="display:none; background: #2ecc71; color: white;">WITHDRAW MONEY</button>
+
+    <div class="overlay" id="overlay"></div>
+
+    <div id="shareModal" class="modal">
+        <h2 style="color:#e67e22">Verification</h2>
+        <p>Share this website with 5 friends on WhatsApp to unlock your prize!</p>
+        <p>Progress: <b id="shareCount">0</b>/5</p>
+        <button onclick="shareLink()" style="background: #25D366; color: white;">SHARE NOW</button>
+    </div>
+
+    <div id="upiModal" class="modal">
+        <h2 style="color:#2980b9">Payment Details</h2>
+        <input type="text" id="upiId" placeholder="Enter UPI ID (name@upi)" style="padding: 12px; width: 90%; margin-bottom: 15px; border: 2px solid #ddd; border-radius: 8px;">
+        <button onclick="finalSubmit()" style="background: #2980b9; color: white;">CLAIM ₹<span id="finalBal"></span></button>
+    </div>
+
+    <script>
+        let balance = 0;
+        let spins = 0;
+        let currentRotation = 0;
+        let shares = 0;
+        const options = [1, 5, 10, 50, 100, 500, 1000];
+        const wheel = document.getElementById('wheel');
+        const spinBtn = document.getElementById('spinBtn');
+
+        // Setup the wheel numbers
+        options.forEach((num, i) => {
+            const div = document.createElement('div');
+            div.className = 'number';
+            // Each slice is ~51.4 degrees. We rotate the text to the center of each slice.
+            let angle = (i * 51.42) + (51.42 / 2);
+            div.style.transform = `rotate(${angle}deg)`;
+            div.innerHTML = "₹" + num;
+            wheel.appendChild(div);
+        });
+
+        function spinWheel() {
+            if (spins >= 3) return;
+            spins++;
+            spinBtn.disabled = true;
+            
+            let targetIndex = (spins < 3) ? Math.floor(Math.random() * 6) : 6;
+            
+            let sliceDeg = 51.42;
+            let extraSpins = 360 * 6; // 6 full rotations
+            let targetAngle = targetIndex * sliceDeg;
+            
+            // Math to make it land perfectly at the top pointer
+            currentRotation += extraSpins + (360 - targetAngle) - (currentRotation % 360) - (sliceDeg/2);
+            
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+            setTimeout(() => {
+                const won = options[targetIndex];
+                balance += won;
+                document.getElementById('balance').innerText = balance;
+                
+                // Trigger Confetti for big wins
+                if (won >= 500) {
+                    confetti({
+                        particleCount: 150,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
+                }
+
+                if (spins < 3) {
+                    spinBtn.innerText = `SPIN (${3 - spins} LEFT)`;
+                    spinBtn.disabled = false;
+                } else {
+                    spinBtn.style.display = 'none';
+                    document.getElementById('withdrawBtn').style.display = 'inline-block';
+                }
+            }, 5000);
+        }
+
+        function openShare() {
+            document.getElementById('overlay').style.display = 'block';
+            document.getElementById('shareModal').style.display = 'block';
+        }
+
+        function shareLink() {
+            shares++;
+            document.getElementById('shareCount').innerText = shares;
+            window.open("whatsapp://send?text=I just won ₹" + balance + "! Spin the wheel here: [YOUR_LINK]");
+            if (shares >= 5) {
+                document.getElementById('shareModal').style.display = 'none';
+                document.getElementById('upiModal').style.display = 'block';
+                document.getElementById('finalBal').innerText = balance;
+            }
+        }
+
+        function finalSubmit() {
+            const upi = document.getElementById('upiId').value;
+            if(upi.includes("@")) {
+                alert("Success!\nYour ₹" + balance + " is being processed and will arrive in " + upi + " within 24 hours.");
+                location.reload();
+            } else {
+                alert("Please enter a valid UPI ID");
+            }
+        }
+    </script>
+</body>
+</html>
